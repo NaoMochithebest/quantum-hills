@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>やさしいルート案内 ⚛ v10</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green:#1B6B45; --green-lt:#D4EDDA; --green-dk:#0F3D27;
+  --amber:#D97706; --red:#B91C1C; --blue:#1D4ED8;
+  --ink:#111827; --ink2:#6B7280; --bg:#F9FAFB; --surface:#fff; --border:#E5E7EB;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--ink);overflow:hidden}
+#root{display:flex;height:100vh}
+#panel{width:380px;min-width:300px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;z-index:10;box-shadow:0 4px 20px rgba(0,0,0,.1)}
+#map-wrap{flex:1;position:relative}
+#map{width:100%;height:100%}
+#hdr{padding:20px 20px 14px;background:var(--green-dk);color:#fff}
+#hdr h1{font-size:20px;font-weight:900;line-height:1.3}
+#hdr .sub{font-size:11px;font-family:'DM Mono',monospace;opacity:.7;margin-top:4px}
+.chip{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:20px;font-size:11px;font-family:'DM Mono',monospace;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3)}
+.sec{padding:16px 20px;border-bottom:1px solid var(--border)}
+.sec-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--ink2);margin-bottom:12px}
+.pt-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pt-btn{padding:12px 14px;border-radius:12px;border:2px solid var(--border);background:var(--surface);cursor:pointer;font-family:'Noto Sans JP',sans-serif;font-size:14px;font-weight:700;color:var(--ink2);display:flex;align-items:center;gap:10px;transition:all .15s}
+.pt-btn .ico{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.pt-btn .txt small{display:block;font-size:10px;font-weight:400;margin-top:2px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:90px}
+.pt-btn.start{border-color:var(--blue)}.pt-btn.start .ico{background:rgba(29,78,216,.1)}
+.pt-btn.goal{border-color:var(--red)}.pt-btn.goal .ico{background:rgba(185,28,28,.1)}
+.pt-btn.active-select{animation:pulse .8s infinite}
+@keyframes pulse{50%{transform:scale(1.02)}}
+.pt-btn.placed{background:var(--bg)}
+.sl-row{margin-bottom:14px}
+.sl-hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.sl-name{font-size:14px;font-weight:700}
+.sl-val{font-size:14px;font-family:'DM Mono',monospace;color:var(--amber);font-weight:500}
+.sl-desc{font-size:11px;color:var(--ink2);margin-bottom:8px;line-height:1.5}
+input[type=range]{-webkit-appearance:none;width:100%;height:5px;border-radius:3px;background:var(--border);outline:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--amber);box-shadow:0 2px 6px rgba(217,119,6,.4);cursor:pointer}
+.sl-labs{display:flex;justify-content:space-between;font-size:10px;color:var(--ink2);margin-top:4px}
+.sz-row{display:flex;gap:8px}
+.sz-btn{flex:1;padding:9px 6px;border-radius:10px;border:2px solid var(--border);background:var(--surface);cursor:pointer;font-size:12px;font-weight:700;font-family:'Noto Sans JP',sans-serif;color:var(--ink2);text-align:center;transition:all .15s}
+.sz-btn.on{border-color:var(--green);background:var(--green-lt);color:var(--green)}
+#solve-btn{width:100%;padding:18px;border:none;border-radius:12px;background:var(--green);color:#fff;font-size:18px;font-weight:900;font-family:'Noto Sans JP',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .2s;box-shadow:0 4px 14px rgba(27,107,69,.35)}
+#solve-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 6px 20px rgba(27,107,69,.45)}
+#solve-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+#status{padding:16px 20px;flex:1}
+#prog-wrap{display:none;margin-bottom:12px}
+.prog-lbl{font-size:12px;font-weight:700;color:var(--ink2);margin-bottom:6px}
+.prog-bg{background:var(--border);border-radius:4px;height:8px;overflow:hidden}
+.prog-bar{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--green),#52B788);transition:width .4s;position:relative;overflow:hidden}
+.prog-bar::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);animation:sh 1.2s infinite}
+@keyframes sh{to{transform:translateX(200%)}}
+#anneal-box{display:none;background:#0D1117;border-radius:10px;padding:10px;margin-bottom:12px}
+#anneal-canvas{width:100%;height:60px;display:block}
+.anneal-lbl{font-family:'DM Mono',monospace;font-size:10px;color:#4ADE80;text-align:center;margin-top:4px}
+#log{display:none;background:#0D1117;border-radius:10px;padding:10px 12px;font-family:'DM Mono',monospace;font-size:11px;color:#8B949E;max-height:120px;overflow-y:auto;margin-bottom:12px}
+#log .ll{margin-bottom:2px;line-height:1.5}
+#log .ls{color:#4ADE80}#log .lw{color:#F59E0B}#log .li{color:#60A5FA}#log .le{color:#F87171}
+#res-card{display:none;background:var(--green-lt);border:2px solid var(--green);border-radius:12px;padding:14px;margin-bottom:12px}
+#res-card h3{font-size:13px;font-weight:700;color:var(--green);margin-bottom:10px}
+.rr{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+.rk{color:var(--ink2)}.rv{font-weight:700;font-family:'DM Mono',monospace}
+#reset-btn{width:100%;padding:11px;border-radius:10px;border:2px solid var(--border);background:var(--surface);color:var(--ink2);font-size:13px;font-weight:700;font-family:'Noto Sans JP',sans-serif;cursor:pointer;transition:all .15s}
+#reset-btn:hover{border-color:var(--red);color:var(--red)}
+#map-tip{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(17,24,39,.88);color:#fff;padding:11px 22px;border-radius:30px;font-size:14px;font-weight:700;pointer-events:none;white-space:nowrap;z-index:1000;display:none;backdrop-filter:blur(6px)}
+#map-overlay{position:absolute;inset:0;z-index:500;display:none;cursor:crosshair}
+#loading{position:absolute;inset:0;background:rgba(249,250,251,.85);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:2000;backdrop-filter:blur(3px)}
+.spin{width:44px;height:44px;border:4px solid var(--border);border-top-color:var(--green);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.load-msg{font-size:15px;font-weight:700}
+#legend{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.92);border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:12px;z-index:1000;display:none}
+#legend h4{font-size:11px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.lg-row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.lg-line{width:28px;height:4px;border-radius:2px}
+@media(max-width:680px){
+  #root{flex-direction:column}
+  #panel{width:100%;height:52vh;min-width:0;border-right:none;border-bottom:1px solid var(--border)}
+}
+#panel::-webkit-scrollbar{width:4px}
+#panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+</style>
+</head>
+<body>
+<div id="root">
+
+<div id="panel">
+  <div id="hdr">
+    <h1>🌿 やさしいルート案内</h1>
+    <div class="sub">QUANTUM ANNEALING ROUTE OPTIMIZER v10</div>
+    <div class="chip">⚛ 2段階最適化 · OSM道路追跡 · 傾斜回避</div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">① 出発地・目的地を選択</div>
+    <div class="pt-row">
+      <button class="pt-btn start" id="btn-s" onclick="activateMode('start')">
+        <div class="ico">🔵</div>
+        <div class="txt"><span>出発地</span><small id="lbl-s">地図をタップ</small></div>
+      </button>
+      <button class="pt-btn goal" id="btn-g" onclick="activateMode('goal')">
+        <div class="ico">🔴</div>
+        <div class="txt"><span>目的地</span><small id="lbl-g">地図をタップ</small></div>
+      </button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">② 最適化パラメータ</div>
+    <div class="sl-row">
+      <div class="sl-hd"><div class="sl-name">⏱ 距離優先 (α)</div><div class="sl-val" id="v-a">0.5</div></div>
+      <div class="sl-desc">距離を短くするルートを優先します</div>
+      <input type="range" id="sl-a" min="0.1" max="3.0" step="0.1" value="0.5"
+             oninput="document.getElementById('v-a').textContent=parseFloat(this.value).toFixed(1)">
+      <div class="sl-labs"><span>軽視</span><span>▶ 重視</span></div>
+    </div>
+    <div class="sl-row">
+      <div class="sl-hd"><div class="sl-name">⛰ 坂道回避 (β)</div><div class="sl-val" id="v-b">2.0</div></div>
+      <div class="sl-desc">急な坂道を避けるルートを優先（高齢者には高め推奨）</div>
+      <input type="range" id="sl-b" min="0.1" max="6.0" step="0.1" value="2.0"
+             oninput="document.getElementById('v-b').textContent=parseFloat(this.value).toFixed(1)">
+      <div class="sl-labs"><span>回避しない</span><span>▶ 強力回避</span></div>
+    </div>
+    <div>
+      <div class="sl-hd" style="margin-bottom:6px"><div class="sl-name">🗺 候補ノード数</div></div>
+      <div class="sl-desc">合成グラフのノード数（OSM取得失敗時に使用）</div>
+      <div class="sz-row">
+        <button class="sz-btn on" onclick="setSize(this,'s')">小 (6)</button>
+        <button class="sz-btn" onclick="setSize(this,'m')">中 (9)</button>
+        <button class="sz-btn" onclick="setSize(this,'l')">大 (12)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">③ 量子アニーリング実行</div>
+    <button id="solve-btn" onclick="runOptimize()" disabled>⚛ ルートを量子最適化する</button>
+  </div>
+
+  <div id="status">
+    <div id="res-card">
+      <h3>✅ 最適ルート算出完了</h3>
+      <div class="rr"><span class="rk">選択経路</span><span class="rv" id="rn">—</span></div>
+      <div class="rr"><span class="rk">推定距離</span><span class="rv" id="rd">—</span></div>
+      <div class="rr"><span class="rk">累積標高差</span><span class="rv" id="re">—</span></div>
+      <div class="rr"><span class="rk">最大勾配</span><span class="rv" id="rg">—</span></div>
+      <div class="rr"><span class="rk">傾斜コスト</span><span class="rv" id="rc">—</span></div>
+      <div class="rr"><span class="rk">計算時間</span><span class="rv" id="rt">—</span></div>
+    </div>
+    <div id="anneal-box">
+      <canvas id="anneal-canvas" width="320" height="60"></canvas>
+      <div class="anneal-lbl" id="anneal-lbl">温度: —</div>
+    </div>
+    <div id="prog-wrap">
+      <div class="prog-lbl" id="prog-lbl">準備中...</div>
+      <div class="prog-bg"><div class="prog-bar" id="prog-bar" style="width:0%"></div></div>
+    </div>
+    <div id="log"></div>
+    <button id="reset-btn" onclick="resetAll()">🔄 リセット</button>
+  </div>
+</div>
+
+<div id="map-wrap">
+  <div id="map"></div>
+  <div id="map-overlay" onclick="onOverlayClick(event)"></div>
+  <div id="map-tip"></div>
+  <div id="loading"><div class="spin"></div><div class="load-msg" id="load-msg">処理中...</div></div>
+  <div id="legend">
+    <h4>傾斜の凡例</h4>
+    <div class="lg-row"><div class="lg-line" style="background:#1B6B45"></div><span>緩やか（&lt;3%）</span></div>
+    <div class="lg-row"><div class="lg-line" style="background:#D97706"></div><span>やや急（3〜6%）</span></div>
+    <div class="lg-row"><div class="lg-line" style="background:#B91C1C"></div><span>急坂（6%以上）</span></div>
+  </div>
+</div>
+
+</div><!-- /#root -->
+
+<!-- =====================================================
+     Bqubo: Simulated Annealing QUBO Solver
+     minatoyuichiro/bqubo 互換API
+     ===================================================== -->
+<script>
+class Bqubo {
+  constructor(qubo, params={}) {
+    this.qubo   = qubo;
+    this.kTinit = params.kTinit ?? 5.0;
+    this.cl     = params.cl     ?? 0.99;
+    this.rpt    = params.rpt    ?? 500;
+    this.kTmin  = params.kTmin  ?? 0.002;
+  }
+  async solve(cb) {
+    const varSet=new Set(), terms=[];
+    for(const [key,w] of Object.entries(this.qubo)){
+      if(Math.abs(w)<1e-12) continue;
+      const idx=key.split(',').map(Number);
+      idx.forEach(i=>varSet.add(i));
+      terms.push(idx.length===1?{i:idx[0],j:idx[0],w}:{i:idx[0],j:idx[1],w});
+    }
+    const vars=[...varSet].sort((a,b)=>a-b), n=vars.length;
+    if(n===0) return {};
+    const idx={}; vars.forEach((v,k)=>idx[v]=k);
+    const T=terms.map(t=>({i:idx[t.i],j:idx[t.j],w:t.w}));
+    const adj=Array.from({length:n},()=>[]);
+    for(const {i,j,w} of T){
+      if(i===j) adj[i].push({j:i,w,self:true});
+      else { adj[i].push({j,w,self:false}); adj[j].push({j:i,w,self:false}); }
+    }
+    let state=new Uint8Array(n).map(()=>Math.random()>.5?1:0);
+    const energy=s=>{ let e=0; for(const {i,j,w} of T) e+=i===j?w*s[i]:w*s[i]*s[j]; return e; };
+    const dE=(s,k)=>{ let d=0; for(const {j,w,self} of adj[k]) d+=self?w*(1-2*s[k]):w*(1-2*s[k])*s[j]; return d; };
+    let curE=energy(state), bestE=curE, best=state.slice(), kT=this.kTinit, step=0;
+    while(kT>this.kTmin){
+      for(let r=0;r<this.rpt;r++){
+        const k=Math.floor(Math.random()*n), de=dE(state,k);
+        if(de<0||Math.random()<Math.exp(-de/kT)){state[k]^=1;curE+=de;if(curE<bestE){bestE=curE;best=state.slice();}}
+      }
+      kT*=this.cl; step++;
+      if(cb) cb(best,kT);
+      if(step%50===0) await new Promise(r=>setTimeout(r,0));
+    }
+    const res={}; vars.forEach((v,k)=>{res[String(v)]=best[k];}); return res;
+  }
+}
+</script>
+
+<!-- =====================================================
+     MAIN APPLICATION (single script, no duplicate decls)
+     ===================================================== -->
+<script>
+'use strict';
+
+// =====================================================
+// MAP & STATE
+// =====================================================
+const gMap = L.map('map', { center:[35.6812,139.7671], zoom:15 });
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'© OpenStreetMap contributors', maxZoom:19
+}).addTo(gMap);
+
+const gState = {
+  mode:null, start:null, goal:null, graphSize:'s',
+  markers:[], layers:[], solving:false
+};
+const NODE_COUNTS = { s:6, m:9, l:12 };
+const OVERPASS_MIRRORS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.openstreetmap.ru/api/interpreter',
+];
+
+// =====================================================
+// ICONS
+// =====================================================
+function mkIcon(lbl, col) {
+  return L.divIcon({className:'',
+    html:`<div style="width:32px;height:32px;border-radius:50%;background:${col};border:3px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:900;box-shadow:0 2px 8px rgba(0,0,0,.3)">${lbl}</div>`,
+    iconSize:[32,32],iconAnchor:[16,16]});
+}
+const ICON_S = mkIcon('S','#1D4ED8');
+const ICON_G = mkIcon('G','#B91C1C');
+
+// =====================================================
+// GEOMETRY
+// =====================================================
+function haversine(a, b) {
+  if(!a||!b||a.lat==null||a.lng==null||b.lat==null||b.lng==null) return 0;
+  const R=6371000, r=x=>x*Math.PI/180;
+  const dφ=r(b.lat-a.lat), dλ=r(b.lng-a.lng);
+  const s=Math.sin(dφ/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dλ/2)**2;
+  return R*2*Math.atan2(Math.sqrt(s),Math.sqrt(1-s));
+}
+function gBearing(a, b) {
+  const r=x=>x*Math.PI/180, dλ=r(b.lng-a.lng);
+  return Math.atan2(Math.sin(dλ)*Math.cos(r(b.lat)),
+    Math.cos(r(a.lat))*Math.sin(r(b.lat))-Math.sin(r(a.lat))*Math.cos(r(b.lat))*Math.cos(dλ));
+}
+function offsetPt(o, dist, bear) {
+  const R=6371000, r=x=>x*Math.PI/180;
+  const φ1=r(o.lat), λ1=r(o.lng);
+  const φ2=Math.asin(Math.sin(φ1)*Math.cos(dist/R)+Math.cos(φ1)*Math.sin(dist/R)*Math.cos(bear));
+  const λ2=λ1+Math.atan2(Math.sin(bear)*Math.sin(dist/R)*Math.cos(φ1),Math.cos(dist/R)-Math.sin(φ1)*Math.sin(φ2));
+  return L.latLng(φ2*180/Math.PI, λ2*180/Math.PI);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// =====================================================
+// UI HELPERS
+// =====================================================
+function addLog(msg, type='') {
+  const el=document.getElementById('log');
+  el.style.display='block';
+  const d=document.createElement('div');
+  d.className='ll l'+type;
+  const t=new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  d.textContent=`[${t}] ${msg}`;
+  el.appendChild(d); el.scrollTop=el.scrollHeight;
+}
+function setProgress(pct, label) {
+  document.getElementById('prog-wrap').style.display='block';
+  document.getElementById('prog-bar').style.width=pct+'%';
+  document.getElementById('prog-lbl').textContent=label;
+}
+function showLoad(msg) { document.getElementById('loading').style.display='flex'; document.getElementById('load-msg').textContent=msg; }
+function hideLoad()    { document.getElementById('loading').style.display='none'; }
+function checkReady()  { document.getElementById('solve-btn').disabled=!(gState.start&&gState.goal&&!gState.solving); }
+function clearLayers() { gState.layers.forEach(l=>gMap.removeLayer(l)); gState.layers=[]; }
+
+// =====================================================
+// MAP INTERACTION
+// =====================================================
+function activateMode(mode) {
+  gState.mode=mode;
+  document.getElementById('map-overlay').style.display='block';
+  const tip=document.getElementById('map-tip');
+  tip.style.display='block';
+  tip.textContent=mode==='start'?'📍 出発地を地図上でクリック':'📍 目的地を地図上でクリック';
+  document.getElementById('btn-s').classList.toggle('active-select',mode==='start');
+  document.getElementById('btn-g').classList.toggle('active-select',mode==='goal');
+}
+function onOverlayClick(e) {
+  if(!gState.mode) return;
+  const r=document.getElementById('map-wrap').getBoundingClientRect();
+  const ll=gMap.containerPointToLatLng([e.clientX-r.left, e.clientY-r.top]);
+  placePoint(gState.mode, ll);
+  gState.mode=null;
+  document.getElementById('map-overlay').style.display='none';
+  document.getElementById('map-tip').style.display='none';
+  document.getElementById('btn-s').classList.remove('active-select');
+  document.getElementById('btn-g').classList.remove('active-select');
+}
+function placePoint(type, ll) {
+  gState.markers=gState.markers.filter(m=>{ if(m._pt===type){gMap.removeLayer(m);return false;}return true;});
+  const m=L.marker(ll,{icon:type==='start'?ICON_S:ICON_G,zIndexOffset:1000}).addTo(gMap);
+  m._pt=type; gState.markers.push(m);
+  const lbl=`${ll.lat.toFixed(5)},${ll.lng.toFixed(5)}`;
+  if(type==='start'){ gState.start=ll; document.getElementById('lbl-s').textContent=lbl; document.getElementById('btn-s').classList.add('placed'); addLog('出発地: '+lbl,'i'); }
+  else              { gState.goal=ll;  document.getElementById('lbl-g').textContent=lbl; document.getElementById('btn-g').classList.add('placed'); addLog('目的地: '+lbl,'i'); }
+  checkReady();
+}
+function setSize(btn, size) {
+  gState.graphSize=size;
+  document.querySelectorAll('.sz-btn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+// =====================================================
+// OVERPASS API
+// =====================================================
+async function fetchOverpass(query, timeoutMs) {
+  for(const url of OVERPASS_MIRRORS){
+    // 429 (rate limit) のときは少し待ってから同じミラーを再試行
+    for(let attempt=0; attempt<2; attempt++){
+      try {
+        if(attempt>0){ addLog('Overpass再試行...','w'); await new Promise(r=>setTimeout(r,3000)); }
+        addLog('Overpass: '+new URL(url).hostname+(attempt>0?' (retry)':''),'i');
+        const ctrl=new AbortController();
+        const tid=setTimeout(()=>ctrl.abort(), Math.min(timeoutMs,65000));
+        const resp=await fetch(url,{method:'POST',body:query,signal:ctrl.signal});
+        clearTimeout(tid);
+        if(resp.status===429||resp.status===503){
+          addLog('Overpass rate-limit ('+resp.status+')。待機中...','w');
+          await new Promise(r=>setTimeout(r,5000));
+          continue; // 同ミラーを再試行
+        }
+        if(!resp.ok) throw new Error('HTTP '+resp.status);
+        const data=await resp.json();
+        addLog('取得: '+data.elements.length+' 要素','s');
+        return data;
+      } catch(e) {
+        if(e.name==='AbortError') addLog('Overpass timeout ('+new URL(url).hostname+')','w');
+        else addLog('失敗('+new URL(url).hostname+'): '+e.message,'w');
+        break; // このミラーは諦めて次へ
+      }
+    }
+  }
+  return null;
+}
+
+// =====================================================
+// OSM GRAPH BUILDER
+// セグノード: key→{latlng, elev, edges:[{to,dist,coords}]}
+// =====================================================
+async function buildSegGraph(startLL, goalLL) {
+  const distM=haversine(startLL, goalLL);
+  addLog('距離: '+(distM/1000).toFixed(2)+' km','i');
+
+  // 距離適応パラメータ
+  const pad  = Math.max(0.15, Math.min(0.7, 700/distM));
+  const minSeg = distM<500?0 : distM<2000?4 : distM<5000?12 : 25;
+  const hwFilter = distM<1000
+    ? '"highway"~"^(footway|path|pedestrian|living_street|residential|unclassified|tertiary|secondary|primary|service|cycleway)$"'
+    : distM<4000
+    ? '"highway"~"^(living_street|residential|unclassified|tertiary|secondary|primary)$"'
+    : '"highway"~"^(tertiary|secondary|primary|trunk)$"';
+  const tout = Math.min(60, Math.max(25, Math.round(distM/80)));  // 長距離ほど長く
+
+  const lats=[startLL.lat,goalLL.lat], lngs=[startLL.lng,goalLL.lng];
+  const dLat=(Math.max(...lats)-Math.min(...lats))||0.004;
+  const dLng=(Math.max(...lngs)-Math.min(...lngs))||0.004;
+  const bb={ s:Math.min(...lats)-dLat*pad, n:Math.max(...lats)+dLat*pad,
+             w:Math.min(...lngs)-dLng*pad, e:Math.max(...lngs)+dLng*pad };
+
+  const query=`[out:json][timeout:${tout}];(way[${hwFilter}]["access"!~"^(private|no)$"](${bb.s},${bb.w},${bb.n},${bb.e}););out body;>;out skel qt;`;
+  const osmData=await fetchOverpass(query, (tout+8)*1000);
+  if(!osmData) return null;
+
+  // 有効な座標を持つノードのみ登録（isFinite チェック必須）
+  const osmNodes={};
+  osmData.elements.forEach(e=>{
+    if(e.type==='node' &&
+       typeof e.lat==='number' && typeof e.lon==='number' &&
+       isFinite(e.lat) && isFinite(e.lon)){
+      osmNodes[e.id]={lat:e.lat,lng:e.lon};
+    }
+  });
+  const ways=osmData.elements.filter(e=>e.type==='way'&&e.nodes&&e.nodes.length>=2);
+  if(ways.length<2){ addLog('道路データ不足','w'); return null; }
+  addLog('ways: '+ways.length,'s');
+
+  // ======================================================
+  // セグノード構築（v10改: way全形状点をcoordsに保持）
+  //
+  // 各 way を「交差点 or way端点」で区切ってセグメント化し、
+  // セグメント内の全OSMノードを coords として保持する。
+  // これにより曲がりくねった道路が正確に描画される。
+  // ======================================================
+
+  // 各ノードIDの出現回数 → 交差点判定
+  const nodeDeg={};
+  ways.forEach(w=>{ w.nodes.forEach(nid=>{ nodeDeg[nid]=(nodeDeg[nid]||0)+1; }); });
+
+  const seg={};
+  const ensure=ll=>{
+    if(!ll||!isFinite(ll.lat)||!isFinite(ll.lng)) return null;
+    const k=ll.lat.toFixed(6)+','+ll.lng.toFixed(6);
+    if(!seg[k]) seg[k]={latlng:ll, key:k, elev:null, edges:[]};
+    return seg[k];
+  };
+
+  ways.forEach(w=>{
+    // 交差点 or way端点でセグメントを区切る
+    let segStart=0;
+    for(let i=1;i<w.nodes.length;i++){
+      const nid=w.nodes[i];
+      const isEnd=(i===w.nodes.length-1);
+      const isJunc=(nodeDeg[nid]||0)>1;
+      if(!isJunc&&!isEnd) continue; // セグメントをここでは切らない
+
+      // segStart..i のセグメントを処理
+      const startOSM=osmNodes[w.nodes[segStart]];
+      const endOSM  =osmNodes[w.nodes[i]];
+      if(!startOSM||!endOSM){segStart=i;continue;}
+
+      // セグメントの全形状点を収集
+      const segCoords=[];
+      let segDist=0;
+      let prevPt=null;
+      for(let j=segStart;j<=i;j++){
+        const osm=osmNodes[w.nodes[j]];
+        if(!osm) continue;
+        const pt=L.latLng(osm.lat,osm.lng);
+        segCoords.push(pt);
+        if(prevPt) segDist+=haversine(prevPt,pt);
+        prevPt=pt;
+      }
+      if(segDist<1||segCoords.length<2){segStart=i;continue;}
+      if(segDist<minSeg&&minSeg>0){segStart=i;continue;}
+
+      const na=ensure(L.latLng(startOSM.lat,startOSM.lng));
+      const nb=ensure(L.latLng(endOSM.lat,  endOSM.lng));
+      if(!na||!nb){segStart=i;continue;}
+
+      // 双方向エッジ（coordsに全形状点を保持）
+      na.edges.push({to:nb.key, dist:segDist, coords:segCoords});
+      nb.edges.push({to:na.key, dist:segDist, coords:[...segCoords].reverse()});
+      segStart=i;
+    }
+  });
+
+  // 上限間引き（交差点優先）
+  // 距離が長いほどノード数を絞る（Dijkstra計算量を O(N logN) に抑える）
+  const MAX=distM<2000?2500:distM<5000?2000:1500;
+  const keys=Object.keys(seg);
+  if(keys.length>MAX){
+    addLog('間引き: '+keys.length+'→'+MAX,'w');
+    const scored=keys.map(k=>({k,score:(seg[k].edges.length>=3?0:100000)+haversine(seg[k].latlng,startLL)+haversine(seg[k].latlng,goalLL)})).sort((a,b)=>a.score-b.score);
+    const keep=new Set(scored.slice(0,MAX).map(x=>x.k));
+    keys.forEach(k=>{ if(!keep.has(k)) delete seg[k]; });
+    Object.keys(seg).forEach(k=>{ seg[k].edges=seg[k].edges.filter(e=>seg[e.to]); });
+  }
+  addLog('セグノード: '+Object.keys(seg).length,'i');
+  return seg;
+}
+
+// =====================================================
+// 最近傍キー
+// =====================================================
+function closestKey(seg, ll) {
+  if(!ll||ll.lat==null||ll.lng==null) return null;
+  let best=null, bestD=Infinity;
+  for(const k in seg){
+    if(!seg[k]||!seg[k].latlng) continue;
+    const d=haversine(seg[k].latlng, ll);
+    if(d<bestD){ bestD=d; best=k; }
+  }
+  return best;
+}
+
+// =====================================================
+// 標高取得（3段フォールバック）
+// =====================================================
+// =====================================================
+// 標高取得（Open-Meteo → Open-Elevation → 合成地形）
+// Open-Meteo: CORS完全対応・APIキー不要・90m解像度
+// URL: GET /v1/elevation?latitude=a,b&longitude=x,y
+// =====================================================
+async function getElevations(latlngs) {
+  if(!latlngs||latlngs.length===0) return [];
+  return await fetchOpenMeteoElev(latlngs)
+      || await fetchOpenElev(latlngs)
+      || latlngs.map(ll=>synElev(ll));
+}
+
+// Open-Meteo Elevation API（Copernicus DEM 90m, CORS対応）
+async function fetchOpenMeteoElev(pts) {
+  try {
+    const CHUNK=100; const all=[];
+    for(let i=0;i<pts.length;i+=CHUNK){
+      const chunk=pts.slice(i,i+CHUNK);
+      const lats=chunk.map(p=>p.lat.toFixed(6)).join(',');
+      const lngs=chunk.map(p=>p.lng.toFixed(6)).join(',');
+      const url='https://api.open-meteo.com/v1/elevation?latitude='+lats+'&longitude='+lngs;
+      const ctrl=new AbortController(); const tid=setTimeout(()=>ctrl.abort(),10000);
+      const r=await fetch(url,{signal:ctrl.signal});
+      clearTimeout(tid);
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      const d=await r.json();
+      if(!d.elevation||!Array.isArray(d.elevation)) throw new Error('invalid response');
+      d.elevation.forEach(e=>all.push(e));
+    }
+    addLog('Open-Meteo 標高取得 (Copernicus DEM 90m)','s');
+    return all;
+  } catch(e){ addLog('OpenMeteo失敗: '+e.message,'w'); return null; }
+}
+
+// Open-Elevation（フォールバック）
+async function fetchOpenElev(pts) {
+  try {
+    const ctrl=new AbortController(); const tid=setTimeout(()=>ctrl.abort(),12000);
+    const r=await fetch('https://api.open-elevation.com/api/v1/lookup',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({locations:pts.map(p=>({latitude:p.lat,longitude:p.lng}))}),
+      signal:ctrl.signal
+    });
+    clearTimeout(tid);
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    addLog('Open-Elevation 標高取得','s'); return d.results.map(x=>x.elevation);
+  } catch(e){ addLog('OpenElev失敗: '+e.message,'w'); return null; }
+}
+function synElev(ll) {
+  const s=500;
+  return 20+15*Math.sin(ll.lat*s)+12*Math.cos(ll.lng*s)+8*Math.sin((ll.lat+ll.lng)*s*.7);
+}
+
+// =====================================================
+// 標高をセグノードに付与
+// 全ノードではなく「交差点+スタート/ゴール近傍」を優先サンプリング
+// 非サンプルは最近傍補間
+// =====================================================
+async function attachElevations(seg, startLL, goalLL) {
+  const keys=Object.keys(seg);
+  const distM=haversine(startLL,goalLL);
+  // 距離に応じてサンプル数を調整（APIコール数を抑える）
+  const maxSamples=distM<1000?80:distM<3000?60:50;
+  // サンプルキー選定：交差点優先 + スタート/ゴール近傍優先
+  const scored=keys.map(k=>({k,score:(seg[k].edges.length>=3?0:100000)+Math.min(haversine(seg[k].latlng,startLL),haversine(seg[k].latlng,goalLL))})).sort((a,b)=>a.score-b.score);
+  const sampleKeys=scored.slice(0,maxSamples).map(x=>x.k);
+  const pts=sampleKeys.map(k=>seg[k].latlng);
+  const elevs=await getElevations(pts);
+  sampleKeys.forEach((k,i)=>{ seg[k].elev=elevs[i]; });
+
+  // 非サンプルは最近傍補間
+  // サンプルが存在しない場合は合成地形
+  const sampledArr=sampleKeys.filter(k=>seg[k].elev!=null).map(k=>({latlng:seg[k].latlng,elev:seg[k].elev}));
+  if(sampledArr.length===0){
+    keys.forEach(k=>{ if(seg[k].elev==null) seg[k].elev=synElev(seg[k].latlng); });
+  } else {
+    for(const k of keys){
+      if(seg[k].elev!=null) continue;
+      const ll=seg[k].latlng;
+      let bestD=Infinity, bestE=synElev(ll);
+      for(const s of sampledArr){
+        const d=haversine(ll,s.latlng);
+        if(d<bestD){bestD=d;bestE=s.elev;}
+        if(d<30) break; // 30m以内で十分
+      }
+      seg[k].elev=bestE;
+    }
+  }
+  addLog('標高付与完了: '+sampleKeys.length+'点サンプル','s');
+}
+
+// =====================================================
+// 傾斜ペナルティ（Vignette&Clarity方式）
+// grade = |dElev| / dist  (無次元)
+// f(g) = g²                    (g ≤ 0.04)
+//      = g² * exp((g-0.04)/0.04) (g > 0.04)
+// =====================================================
+function gradePenalty(elevA, elevB, dist) {
+  if(dist<1||elevA==null||elevB==null) return 0;
+  const g=Math.abs(elevB-elevA)/dist;
+  const thr=0.04;
+  return g<=thr ? g*g : g*g*Math.exp((g-thr)/thr);
+}
+
+// =====================================================
+// バイナリヒープDijkstra（傾斜コスト込み重み）
+//
+// edge重み = α*(dist/maxD) + β*(gradePenalty/maxP)
+//
+// これによりα/βスライダーを変えると
+// Dijkstraが選ぶ経路が実際に変わる
+// =====================================================
+function heapUp(h,i){ while(i>0){ const p=(i-1)>>1; if(h[p].d<=h[i].d)break; [h[p],h[i]]=[h[i],h[p]]; i=p; } }
+function heapDown(h,i){ const n=h.length; for(;;){ let s=i,l=2*i+1,r=2*i+2; if(l<n&&h[l].d<h[s].d)s=l; if(r<n&&h[r].d<h[s].d)s=r; if(s===i)break; [h[s],h[i]]=[h[i],h[s]]; i=s; } }
+
+function dijkstraSlope(seg, startKey, goalKey, alpha, beta, maxD, maxP) {
+  if(startKey===goalKey) return {pathKeys:[startKey],coords:[seg[startKey].latlng],dist:0,slopeCost:0};
+  if(!seg[startKey]||!seg[goalKey]) return null;
+
+  const dist={}, prev={}, prevEdge={};
+  for(const k in seg) dist[k]=Infinity;
+  dist[startKey]=0;
+  const heap=[]; heap.push({k:startKey,d:0}); heapUp(heap,0);
+
+  while(heap.length){
+    const top=heap[0]; const last=heap.pop();
+    if(heap.length){ heap[0]=last; heapDown(heap,0); }
+    const {k:u,d:du}=top;
+    if(du>dist[u]+1e-9) continue;
+    if(u===goalKey) break;
+    for(const e of (seg[u]?.edges||[])){
+      if(!seg[e.to]) continue;
+      const gp=gradePenalty(seg[u].elev, seg[e.to].elev, e.dist);
+      const w=alpha*(e.dist/(maxD||1)) + beta*(gp/(maxP||1));
+      const nd=du+w;
+      if(nd<dist[e.to]){ dist[e.to]=nd; prev[e.to]=u; prevEdge[e.to]=e; heap.push({k:e.to,d:nd}); heapUp(heap,heap.length-1); }
+    }
+  }
+  if(dist[goalKey]===Infinity) return null;
+
+  // パス復元
+  const pathKeys=[];
+  let cur=goalKey;
+  while(cur!==undefined){ pathKeys.unshift(cur); cur=prev[cur]; }
+
+  // 実座標列（道路に沿った座標）+ 標高をセグノードから直接埋め込む
+  // {lat, lng, elev} 形式で返すことで後でclosestKeyを呼ぶ必要がなくなる
+  const coords=[];
+  const pushPt = (ll, elev) => coords.push({lat:ll.lat, lng:ll.lng, elev: elev!=null?elev:null});
+  for(let i=0;i<pathKeys.length-1;i++){
+    const fKey=pathKeys[i], tKey=pathKeys[i+1];
+    const fNode=seg[fKey], tNode=seg[tKey];
+    const e=fNode.edges.find(x=>x.to===tKey);
+    if(e&&e.coords&&e.coords.length>=2){
+      const pts=e.coords;
+      const elevA=fNode.elev, elevB=tNode.elev;
+      // 2番目以降のエッジは始点（前エッジの終点と同じ）をスキップして重複防止
+      const startIdx = (coords.length===0) ? 0 : 1;
+      for(let ci=startIdx;ci<pts.length;ci++){
+        const t=pts.length>1?ci/(pts.length-1):0;
+        const elev=(elevA!=null&&elevB!=null)?elevA+t*(elevB-elevA):elevA??elevB??null;
+        pushPt(pts[ci], elev);
+      }
+    } else {
+      if(coords.length===0) pushPt(fNode.latlng, fNode.elev);
+      pushPt(tNode.latlng, tNode.elev);
+    }
+  }
+
+  // 総距離・傾斜コスト（slopeCostは正規化済み＝maxPで除算、QUBOコスト計算に使う）
+  let totalDist=0, totalSlopeRaw=0;
+  for(let i=0;i<pathKeys.length-1;i++){
+    const e=seg[pathKeys[i]].edges.find(x=>x.to===pathKeys[i+1]);
+    if(e){
+      totalDist+=e.dist;
+      totalSlopeRaw+=gradePenalty(seg[pathKeys[i]].elev,seg[pathKeys[i+1]].elev,e.dist);
+    }
+  }
+  // totalSlopeRaw: Σ gradePenalty（生値、routeCostで直接使用）
+  return {pathKeys, coords, dist:totalDist, totalSlopeRaw, slopeCostRaw:totalSlopeRaw};
+}
+
+// =====================================================
+// 候補経路生成
+// α/βを複数パターンで変えてDijkstraを走らせ、
+// 「最短距離経路」「最小傾斜経路」「指定パラメータ経路」等を生成
+// =====================================================
+function generateCandidates(seg, startKey, goalKey, alpha, beta) {
+  // 正規化用の最大値を計算
+  let maxD=0, maxP=0;
+  for(const k in seg){
+    for(const e of seg[k].edges){
+      if(e.dist>maxD) maxD=e.dist;
+      const gp=gradePenalty(seg[k].elev, seg[e.to]?.elev, e.dist);
+      if(gp>maxP) maxP=gp;
+    }
+  }
+  if(maxD<1)maxD=1; if(maxP<1e-9)maxP=1e-9;
+
+  // 距離に応じてパターン数を調整（長距離はDijkstra回数を減らして高速化）
+  const distM2=haversine(seg[startKey].latlng, seg[goalKey].latlng);
+  const patterns=distM2<3000
+    ? [
+        {a:1.0,  b:0.0,  label:'最短距離'},
+        {a:0.0,  b:1.0,  label:'最小傾斜'},
+        {a:alpha,b:beta, label:'指定パラメータ'},
+        {a:2.0,  b:1.0,  label:'距離重視'},
+        {a:1.0,  b:3.0,  label:'坂道回避'},
+      ]
+    : [
+        {a:1.0,  b:0.0,  label:'最短距離'},
+        {a:0.0,  b:1.0,  label:'最小傾斜'},
+        {a:alpha,b:beta, label:'指定パラメータ'},
+      ];
+
+  const candidates=[], seen=new Set();
+  for(const p of patterns){
+    const r=dijkstraSlope(seg,startKey,goalKey,p.a,p.b,maxD,maxP);
+    if(!r) continue;
+    // 重複判定: 完全一致 OR 距離差が1%以内かつ傾斜コスト差が5%以内
+    const sig=r.pathKeys.join(',');
+    const isDup=seen.has(sig)||candidates.some(c=>
+      Math.abs(c.dist-r.dist)<r.dist*0.01 &&
+      Math.abs(c.slopeCost-r.slopeCost)<Math.max(c.slopeCost,r.slopeCost)*0.05+0.001
+    );
+    if(isDup) continue;
+    seen.add(sig);
+    candidates.push({...r, label:p.label, alpha:p.a, beta:p.b});
+  }
+
+  // 遠回り除外: 直線距離の MAX_DETOUR 倍超の候補は除外
+  const straightD=haversine(seg[startKey].latlng, seg[goalKey].latlng);
+  const MAX_DETOUR=2.5;
+  const filtered=candidates.filter(r=>{
+    if(r.dist>straightD*MAX_DETOUR){
+      addLog('  除外(遠回り '+( r.dist/1000).toFixed(2)+'km>'+( straightD*MAX_DETOUR/1000).toFixed(2)+'km): '+r.label,'w');
+      return false;
+    }
+    return true;
+  });
+  // フィルタ後に候補が0本になった場合は元に戻す
+  const finalCandidates = filtered.length>0 ? filtered : candidates;
+
+  addLog('候補経路: '+finalCandidates.length+'本 (フィルタ前: '+candidates.length+'本)','i');
+  finalCandidates.forEach((r,i)=>{
+    const c=routeCost(r,alpha,beta,maxD,maxP);
+    const slopePerKm=r.totalSlopeRaw/Math.max(r.dist/1000,0.001);
+    addLog(' ['+i+'] '+r.label+': '+(r.dist/1000).toFixed(2)+'km slopeRaw/km='+slopePerKm.toFixed(6)+' cost='+c.toFixed(4),'i');
+  });
+  return {candidates:finalCandidates, maxD, maxP};
+}
+
+// =====================================================
+// QUBO: 候補経路選択
+// 変数 x_c ∈ {0,1} — 候補cを選ぶか
+// 制約: Σ x_c = 1（1本だけ選ぶ）
+// コスト: Σ (α*dist_c + β*slopeCost_c) * x_c
+// Vignette&Clarity方式: 強い条件(λ=1) >> 弱い条件(scale<<1)
+// =====================================================
+// =====================================================
+// routeCost: 候補経路のコスト計算
+//
+// Dijkstraのエッジ重みと同じスケールで計算する:
+//   Dijkstra: w = alpha*(e.dist/maxD) + beta*(gp/maxP)  per エッジ
+//   routeCost: alpha*(totalDist/maxD) + beta*(totalSlopeRaw/maxP)
+//
+// → α/βスライダーの効果がDijkstraの経路選択と一致する
+// → maxD (1エッジ最大距離) と maxP (1エッジ最大傾斜ペナルティ) で正規化
+//    することで α と β が同じ [0, N_edges] スケールで比較できる
+// =====================================================
+function routeCost(r, alpha, beta, maxD, maxP) {
+  // Dijkstraのエッジ重み合計と同じスケール
+  const distScore  = r.dist / (maxD || 1);          // Σ(e.dist/maxD) と等価
+  const slopeScore = r.totalSlopeRaw / (maxP || 1); // Σ(gp/maxP) と等価
+  return alpha * distScore + beta * slopeScore;
+}
+
+function buildSelectionQUBO(candidates, alpha, beta, maxD, maxP) {
+  const n=candidates.length;
+  const Q={};
+  const add=(i,j,v)=>{ if(Math.abs(v)<1e-12)return; const[lo,hi]=i<=j?[i,j]:[j,i]; const k=lo+','+hi; Q[k]=(Q[k]||0)+v; };
+
+  // コストスケール
+  // 強い条件 λ=1 に対して弱い条件は << 1 になるよう調整
+  const costs=candidates.map(r=>routeCost(r,alpha,beta,maxD,maxP));
+  const maxCost=Math.max(1e-9,...costs);
+  // scale: 弱い条件の最大値が λ*0.1 = 0.1 になるよう
+  const scale=0.1/maxCost;
+
+  // コスト項（弱い条件）
+  costs.forEach((c,i)=>{ add(i,i,scale*c); });
+
+  // Σ x_c = 1 の制約（強い条件 λ=1）
+  // λ*(Σ x_c - 1)² = λ[Σ x_c(1-2) + 2Σ_{i<j} x_i x_j + 定数]
+  const lambda=1.0;
+  for(let i=0;i<n;i++) add(i,i,lambda*(1-2));
+  for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) add(i,j,2*lambda);
+
+  addLog('QUBO: '+n+'変数 λ='+lambda+' costScale='+scale.toFixed(4),'i');
+  costs.forEach((c,i)=>addLog('  cost['+i+']='+candidates[i].label+' cost='+c.toFixed(4)+' scaled='+(scale*c).toFixed(4),'i'));
+  return Q;
+}
+
+// =====================================================
+// アニーリングビジュアライゼーション
+// =====================================================
+let annealCtx=null, tempHist=[], kTinit0=5;
+function initAnnealViz(kTinit) {
+  kTinit0=kTinit; tempHist=[];
+  const c=document.getElementById('anneal-canvas');
+  const dpr=window.devicePixelRatio||1;
+  annealCtx=c.getContext('2d');
+  c.width=Math.round(c.offsetWidth*dpr); c.height=Math.round(c.offsetHeight*dpr);
+  annealCtx.scale(dpr,dpr);
+  document.getElementById('anneal-box').style.display='block';
+}
+function updateAnnealViz(kT) {
+  if(!annealCtx) return;
+  tempHist.push(kT/kTinit0); if(tempHist.length>200) tempHist.shift();
+  const W=320,H=60;
+  annealCtx.clearRect(0,0,W,H); annealCtx.fillStyle='#0D1117'; annealCtx.fillRect(0,0,W,H);
+  annealCtx.beginPath(); annealCtx.strokeStyle='#4ADE80'; annealCtx.lineWidth=1.5;
+  tempHist.forEach((t,i)=>{ const x=(i/199)*W,y=H-t*(H-4)-2; i===0?annealCtx.moveTo(x,y):annealCtx.lineTo(x,y); });
+  annealCtx.stroke();
+  annealCtx.fillStyle='rgba(74,222,128,.1)'; annealCtx.lineTo(W,H); annealCtx.lineTo(0,H); annealCtx.fill();
+  document.getElementById('anneal-lbl').textContent='温度: '+kT.toFixed(4);
+}
+
+// =====================================================
+// 経路描画（効率化版）
+// 同じ色が続く区間をまとめて1本のpolylineにする
+// → レイヤー数 = 色区間数（数十本）、従来は点数分（数百本）
+// =====================================================
+function gradeColor(elevA, elevB, dist) {
+  if(dist<0.5) return '#1B6B45';
+  const g=Math.abs(elevB-elevA)/dist;
+  return g<0.03?'#1B6B45':g<0.06?'#D97706':'#B91C1C';
+}
+function drawRouteLine(coords) {
+  if(!coords||coords.length<2) return;
+
+  // 各セグメントの色を決定
+  const segColors=[];
+  for(let i=0;i<coords.length-1;i++){
+    const a=coords[i],b=coords[i+1];
+    const d=haversine(a,b);
+    segColors.push(gradeColor(a.elev??0, b.elev??0, d));
+  }
+
+  // 同色区間をグループ化して1本のpolylineに
+  let groupStart=0;
+  const groups=[];
+  for(let i=1;i<=segColors.length;i++){
+    if(i===segColors.length||segColors[i]!==segColors[groupStart]){
+      groups.push({color:segColors[groupStart], pts:coords.slice(groupStart, i+1)});
+      groupStart=i;
+    }
+  }
+
+  // 白縁を全体で1本描く
+  const allLLs=coords.map(p=>L.latLng(p.lat,p.lng));
+  const bg=L.polyline(allLLs,{color:'#fff',weight:10,opacity:.45,lineCap:'round',lineJoin:'round'}).addTo(gMap);
+  gState.layers.push(bg);
+
+  // 色付き区間ごとにpolyline
+  groups.forEach(g=>{
+    const lls=g.pts.map(p=>L.latLng(p.lat,p.lng));
+    // 代表勾配の計算（グループ先頭セグメント）
+    const a=g.pts[0],b=g.pts[g.pts.length-1];
+    const d=haversine(a,b)||1;
+    const grade=Math.abs((b.elev??0)-(a.elev??0))/d;
+    const ln=L.polyline(lls,{color:g.color,weight:6,opacity:.95,lineCap:'round',lineJoin:'round'})
+      .bindPopup('傾斜 ≈ '+(grade*100).toFixed(1)+'%').addTo(gMap);
+    gState.layers.push(ln);
+  });
+
+  // 方向矢印（8箇所程度）
+  const step=Math.max(1,Math.floor(coords.length/8));
+  for(let i=step;i<coords.length-1;i+=step){
+    const a=coords[i],b=coords[i+1];
+    const bear=gBearing(a,b)*180/Math.PI;
+    const ic=L.divIcon({className:'',html:`<div style="font-size:13px;color:#1B6B45;text-shadow:0 0 3px #fff;transform:rotate(${bear}deg);line-height:1">▶</div>`,iconSize:[13,13],iconAnchor:[6,6]});
+    gState.layers.push(L.marker(L.latLng(a.lat,a.lng),{icon:ic,zIndexOffset:400,interactive:false}).addTo(gMap));
+  }
+}
+
+// =====================================================
+// 合成グラフ（OSM失敗時フォールバック）
+// =====================================================
+function buildSynGraph(startLL, goalLL, nodeCount) {
+  const bear=gBearing(startLL,goalLL), totalD=haversine(startLL,goalLL);
+  const nodes=[{id:0,latlng:startLL,elev:null},{id:1,latlng:goalLL,elev:null}];
+  const nI=nodeCount-2, cols=Math.ceil(Math.sqrt(nI)), rows=Math.ceil(nI/cols);
+  for(let r=0;r<rows&&nodes.length<nodeCount;r++){
+    for(let c=0;c<cols&&nodes.length<nodeCount;c++){
+      const t=(c+1)/(cols+1), perp=(r-rows/2)/rows*0.45;
+      const fwd=offsetPt(startLL,totalD*t+(Math.random()-.5)*totalD*0.1,bear);
+      nodes.push({id:nodes.length,latlng:offsetPt(fwd,Math.abs(totalD*perp),bear+(perp>=0?Math.PI/2:-Math.PI/2)),elev:null});
+    }
+  }
+  const edges=[];
+  const maxE=totalD*0.65;
+  for(let i=0;i<nodes.length;i++) for(let j=0;j<nodes.length;j++){
+    if(i===j) continue;
+    const d=haversine(nodes[i].latlng,nodes[j].latlng);
+    if(d<maxE) edges.push({from:i,to:j,dist:d});
+  }
+  return {nodes,edges};
+}
+
+// 合成グラフ → セグノード形式に変換（傾斜コスト済みDijkstraで処理可能に）
+function synGraphToSeg(graph) {
+  const seg={};
+  graph.nodes.forEach(n=>{
+    const k=n.latlng.lat.toFixed(6)+','+n.latlng.lng.toFixed(6);
+    seg[k]={latlng:n.latlng, key:k, elev:n.elev||synElev(n.latlng), edges:[], _synId:n.id};
+  });
+  // edges登録
+  graph.edges.forEach(e=>{
+    const fNode=graph.nodes[e.from], tNode=graph.nodes[e.to];
+    const fKey=fNode.latlng.lat.toFixed(6)+','+fNode.latlng.lng.toFixed(6);
+    const tKey=tNode.latlng.lat.toFixed(6)+','+tNode.latlng.lng.toFixed(6);
+    if(seg[fKey]&&seg[tKey]) seg[fKey].edges.push({to:tKey,dist:e.dist,coords:[fNode.latlng,tNode.latlng]});
+  });
+  return seg;
+}
+
+// =====================================================
+// 統計計算
+// =====================================================
+function calcRouteStats(coords) {
+  let dist=0, elev=0, maxGrade=0;
+  for(let i=0;i<coords.length-1;i++){
+    const a=coords[i],b=coords[i+1];
+    const d=haversine(a,b); dist+=d;
+    const ea=(a.elev!=null?a.elev:0), eb=(b.elev!=null?b.elev:0);
+    elev+=Math.abs(eb-ea);
+    const g=d>0?Math.abs(eb-ea)/d:0;
+    if(g>maxGrade) maxGrade=g;
+  }
+  return {dist,elev,maxGrade};
+}
+
+// =====================================================
+// MAIN: runOptimize
+// =====================================================
+async function runOptimize() {
+  if(gState.solving||!gState.start||!gState.goal) return;
+  gState.solving=true; checkReady();
+  clearLayers();
+  ['res-card','log','anneal-box','prog-wrap','legend'].forEach(id=>{document.getElementById(id).style.display='none';});
+  document.getElementById('log').innerHTML='';
+
+  const alpha=parseFloat(document.getElementById('sl-a').value);
+  const beta =parseFloat(document.getElementById('sl-b').value);
+  const nodeCount=NODE_COUNTS[gState.graphSize];
+  const t0=performance.now();
+
+  try {
+    // ①  OSMグラフ構築
+    setProgress(8,'🗺 道路データを取得中...');
+    showLoad('OSM 道路データ取得中…');
+    addLog('α='+alpha+' β='+beta+' 距離='+haversine(gState.start,gState.goal).toFixed(0)+'m','i');
+    let seg = await buildSegGraph(gState.start, gState.goal);
+    hideLoad();
+
+    if(!seg){
+      // OSM失敗 → 合成グラフ
+      addLog('OSM失敗。合成グラフを使用。','w');
+      const synG=buildSynGraph(gState.start, gState.goal, nodeCount);
+      setProgress(30,'⛰ 標高取得中 (Open-Meteo)...');
+      showLoad('標高データ取得中…');
+      const pts=synG.nodes.map(n=>n.latlng);
+      const elevs=await getElevations(pts);
+      synG.nodes.forEach((n,i)=>{n.elev=elevs[i]??synElev(n.latlng);});
+      hideLoad();
+      seg=synGraphToSeg(synG);
+      // 合成グラフはattachElevationsをスキップ（ノード数が少ないので済んでいる）
+    } else {
+      // ② 標高をセグノードに付与 (Open-Meteo)
+      setProgress(20,'⛰ 標高データを取得中 (Open-Meteo)...');
+      showLoad('標高データ取得中…');
+      await attachElevations(seg, gState.start, gState.goal);
+      hideLoad();
+    }
+
+    // ③ 傾斜コスト込みDijkstraで候補経路生成
+    setProgress(38,'🛣 候補経路を計算中...');
+    const startKey=closestKey(seg, gState.start);
+    const goalKey =closestKey(seg, gState.goal);
+    addLog('スタートスナップ: '+haversine(seg[startKey].latlng,gState.start).toFixed(0)+'m','i');
+    addLog('ゴールスナップ: '+haversine(seg[goalKey].latlng,gState.goal).toFixed(0)+'m','i');
+
+    const {candidates, maxD, maxP} = generateCandidates(seg, startKey, goalKey, alpha, beta);
+
+    if(candidates.length===0){
+      throw new Error('有効な経路が見つかりませんでした');
+    }
+
+    let chosenRoute;
+
+    if(candidates.length===1){
+      // 候補1本 → Dijkstra経路をそのまま採用
+      addLog('候補1本 → Dijkstra経路を採用','i');
+      chosenRoute=candidates[0];
+    } else {
+      // ④ QUBO構築 & アニーリング
+      // 候補が2本以下の場合はアニーリング不要 → 直接コスト比較
+      setProgress(55,'⚛ QUBO構築中...');
+
+      // 各候補のコストをログ出力
+      const allCosts=candidates.map(r=>({r,c:routeCost(r,alpha,beta,maxD,maxP)}));
+      allCosts.forEach((x,i)=>addLog(' cost['+i+']('+x.r.label+')='+x.c.toFixed(4),'i'));
+
+      let bestIdx=0;
+      if(candidates.length<=3){
+        // 少数候補は直接比較（アニーリングより確実）
+        let minC=Infinity;
+        allCosts.forEach(({r,c},i)=>{ if(c<minC){minC=c;bestIdx=i;} });
+        addLog('直接コスト比較で['+bestIdx+'] '+candidates[bestIdx].label+' を選択','s');
+      } else {
+        // 多候補はQUBOアニーリング
+        const Q=buildSelectionQUBO(candidates, alpha, beta, maxD, maxP);
+        setProgress(65,'🔬 量子アニーリング実行中...');
+        const kTinit=5.0;
+        initAnnealViz(kTinit);
+        addLog('Bqubo Simulated Annealing 開始...','w');
+        const solver=new Bqubo(Q,{kTinit,cl:0.985,rpt:Math.max(500,candidates.length*1000),kTmin:0.003});
+        let iter=0;
+        const result=await solver.solve((st,kT)=>{
+          iter++; updateAnnealViz(kT);
+          if(iter%5===0) setProgress(65+Math.min(20,iter*.4),'🔬 アニーリング T='+kT.toFixed(3));
+        });
+        // 選択された候補を特定
+        let found=-1;
+        for(let i=0;i<candidates.length;i++){ if(result[String(i)]===1){found=i;break;} }
+        if(found<0){
+          let minCf=Infinity;
+          allCosts.forEach(({r,c},i)=>{ if(c<minCf){minCf=c;bestIdx=i;} });
+          addLog('QUBOが有効解なし。コスト最小['+bestIdx+']を採用。','w');
+        } else {
+          bestIdx=found;
+        }
+        addLog('✅ QUBOが選択: ['+bestIdx+'] '+candidates[bestIdx].label,'s');
+      }
+      chosenRoute=candidates[bestIdx];
+      addLog('✅ 選択: ['+bestIdx+'] '+chosenRoute.label,'s');
+    }
+
+    // ⑤ 経路描画
+    // coords はすでに {lat,lng,elev} 形式（dijkstraSlopeで埋め込み済み）
+    setProgress(88,'🗺 経路を描画中...');
+    // elev が null の点だけ synElev でフォールバック
+    const enrichedCoords=chosenRoute.coords.map(p=>({
+      lat:p.lat, lng:p.lng,
+      elev:p.elev!=null?p.elev:synElev({lat:p.lat,lng:p.lng})
+    }));
+
+    // スタートマーカー→経路始点 の接続線
+    if(haversine(gState.start, enrichedCoords[0])>5){
+      gState.layers.push(L.polyline([gState.start,enrichedCoords[0]],{color:'#1D4ED8',weight:2,opacity:.5,dashArray:'5,7'}).addTo(gMap));
+    }
+    // 経路描画（効率的なポリライン結合版）
+    drawRouteLine(enrichedCoords);
+    // 経路終点→ゴールマーカー の接続線
+    const lastPt=enrichedCoords[enrichedCoords.length-1];
+    if(haversine(lastPt, gState.goal)>5){
+      gState.layers.push(L.polyline([lastPt,gState.goal],{color:'#B91C1C',weight:2,opacity:.5,dashArray:'5,7'}).addTo(gMap));
+    }
+
+    document.getElementById('legend').style.display='block';
+
+    // マップフィット
+    const allPts=[gState.start,gState.goal,...enrichedCoords];
+    gMap.fitBounds(L.latLngBounds(allPts),{padding:[60,60]});
+
+    // ⑥ 結果表示
+    const elapsed=((performance.now()-t0)/1000).toFixed(2);
+    const stats=calcRouteStats(enrichedCoords);
+    setProgress(100,'✅ 最適化完了！');
+    document.getElementById('res-card').style.display='block';
+    document.getElementById('rn').textContent=chosenRoute.label;
+    document.getElementById('rd').textContent=(stats.dist/1000).toFixed(2)+' km';
+    document.getElementById('re').textContent=stats.elev.toFixed(0)+' m';
+    document.getElementById('rg').textContent=(stats.maxGrade*100).toFixed(1)+' %';
+    const slopePerKmShow=(chosenRoute.slopeCostRaw/Math.max(stats.dist/1000,0.001));
+    document.getElementById('rc').textContent=slopePerKmShow.toFixed(6)+' /km';
+    document.getElementById('rt').textContent=elapsed+' 秒';
+    addLog('完了! '+elapsed+'秒 | '+chosenRoute.label,'s');
+
+  } catch(err) {
+    addLog('エラー: '+err.message,'e');
+    console.error(err);
+    hideLoad();
+  } finally {
+    gState.solving=false; checkReady();
+  }
+}
+
+// =====================================================
+// RESET
+// =====================================================
+function resetAll() {
+  clearLayers();
+  gState.markers.forEach(m=>gMap.removeLayer(m)); gState.markers=[];
+  gState.start=gState.goal=null; gState.mode=null;
+  document.getElementById('lbl-s').textContent='地図をタップ';
+  document.getElementById('lbl-g').textContent='地図をタップ';
+  ['btn-s','btn-g'].forEach(id=>{document.getElementById(id).classList.remove('active-select','placed');});
+  ['res-card','log','anneal-box','prog-wrap','legend'].forEach(id=>{document.getElementById(id).style.display='none';});
+  document.getElementById('log').innerHTML='';
+  document.getElementById('map-overlay').style.display='none';
+  document.getElementById('map-tip').style.display='none';
+  hideLoad(); checkReady();
+}
+
+// =====================================================
+// INIT
+// =====================================================
+addLog('アプリ起動 — 出発地・目的地を選択してください','s');
+</script>
+</body>
+</html>
